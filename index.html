@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Incident Response Quiz</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0a192f;
+    color: white;
+    padding: 20px;
+    user-select: none; /* disable text selection */
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #020c1b;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 0 15px cyan;
+}
+
+h1 { text-align:center; color: cyan; }
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border-radius: 6px;
+    border: none;
+}
+
+button {
+    background: cyan;
+    color: black;
+    border: none;
+    padding: 12px 25px;
+    margin-top: 15px;
+    cursor: pointer;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+button:disabled { background: gray; cursor: not-allowed; }
+
+.option {
+    background: #112240;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.option:hover { background: #1f4068; }
+
+.correct { background: green !important; }
+.wrong { background: red !important; }
+
+#result { display:none; }
+
+.review-box {
+    background:#0f172a;
+    padding:10px;
+    margin:10px 0;
+    border-radius:5px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>🚨 Incident Response Assessment</h1>
+
+<div id="startBox">
+<input type="text" id="name" placeholder="Enter Your Full Name" required>
+<button id="startBtn">Start Quiz</button>
+</div>
+
+<div id="quiz" style="display:none;">
+<div id="qbox"></div>
+<div id="options"></div>
+<button id="nextBtn" disabled>Next</button>
+</div>
+
+<div id="result">
+<h2>📊 Your Result</h2>
+<p id="scoreText"></p>
+<div id="review"></div>
+<button onclick="downloadResult()">Download Result</button>
+</div>
+
+<script>
+// ===== Anti-Copy / Anti-Highlight / Ctrl+C =====
+document.addEventListener("copy", block);
+document.addEventListener("cut", block);
+document.addEventListener("contextmenu", block);
+document.addEventListener("keydown", function(e){
+    if(e.ctrlKey && (e.key === "c" || e.key === "x" || e.key === "u")){
+        block(e);
+    }
+});
+function block(e){ e.preventDefault(); alert("Opps! You're not allowed to do That Rookie"); }
+
+// ===== Quiz Data =====
+const questions = [
+{q:"A company has no security policies and no incident plan. Which phase is missing?",
+ options:["Identification","Preparation","Recovery","Containment"], answer:1, exp:"Preparation includes policies, training, and response plans."},
+{q:"SIEM alerts show multiple failed logins. Which phase is this?",
+ options:["Eradication","Containment","Identification","Recovery"], answer:2, exp:"Detection using alerts belongs to Identification."},
+{q:"An infected PC is removed from the network. What phase is this?",
+ options:["Preparation","Containment","Lessons Learned","Recovery"], answer:1, exp:"Isolation is part of Containment."},
+{q:"Malware is deleted and vulnerabilities are patched. Phase?",
+ options:["Identification","Eradication","Recovery","Containment"], answer:1, exp:"Removing root cause is Eradication."},
+{q:"IT restores servers from backup after attack. Phase?",
+ options:["Preparation","Recovery","Containment","Eradication"], answer:1, exp:"Restoring systems is Recovery."},
+{q:"Team documents what went wrong after breach. Phase?",
+ options:["Lessons Learned","Containment","Identification","Recovery"], answer:0, exp:"Review and improvement is Lessons Learned."},
+{q:"Blocking attacker IP temporarily belongs to?",
+ options:["Preparation","Containment","Recovery","Identification"], answer:1, exp:"Blocking attacks limits spread."},
+{q:"Training employees against phishing is part of?",
+ options:["Recovery","Preparation","Containment","Eradication"], answer:1, exp:"Training is Preparation."},
+{q:"Unusual CPU spikes reported by users indicate?",
+ options:["Identification","Recovery","Eradication","Lessons Learned"], answer:0, exp:"System anomalies are detection signs."},
+{q:"Updating antivirus after an incident belongs to?",
+ options:["Preparation","Eradication","Lessons Learned","Recovery"], answer:1, exp:"Updating tools removes threats."}
+];
+
+// ===== Variables =====
+let index=0, score=0, locked=false, wrongList=[], userName="";
+const qbox=document.getElementById("qbox"), optionsBox=document.getElementById("options"), nextBtn=document.getElementById("nextBtn");
+const quizBox=document.getElementById("quiz"), startBox=document.getElementById("startBox");
+
+// ===== Start Button =====
+document.getElementById("startBtn").onclick = ()=>{
+    const nameInput = document.getElementById("name").value.trim();
+    if(nameInput===""){ alert("Please enter your full name!"); return; }
+    userName = nameInput;
+    document.getElementById("name").disabled=true;  // Lock name
+    document.getElementById("startBtn").disabled=true;
+    startBox.style.display="none";
+    quizBox.style.display="block";
+    loadQuestion();
+}
+
+// ===== Load Question =====
+function loadQuestion(){
+    locked=false;
+    nextBtn.disabled=true;
+    const q = questions[index];
+    qbox.innerHTML=`<div class="question">${index+1}. ${q.q}</div>`;
+    optionsBox.innerHTML="";
+    q.options.forEach((opt,i)=>{
+        const div=document.createElement("div");
+        div.className="option";
+        div.innerText=opt;
+        div.onclick=()=>selectOption(div,i);
+        optionsBox.appendChild(div);
+    });
+}
+
+// ===== Select Option =====
+function selectOption(div,i){
+    if(locked) return;
+    locked=true; nextBtn.disabled=false;
+    const q = questions[index];
+    const ops=document.querySelectorAll(".option");
+    if(i===q.answer){ div.classList.add("correct"); score++; }
+    else{
+        div.classList.add("wrong");
+        ops[q.answer].classList.add("correct");
+        wrongList.push({q:q.q, your:q.options[i], correct:q.options[q.answer], exp:q.exp});
+    }
+}
+
+// ===== Next Button =====
+nextBtn.onclick = ()=>{
+    index++;
+    if(index<questions.length) loadQuestion();
+    else showResult();
+}
+
+// ===== Show Result =====
+function showResult(){
+    quizBox.style.display="none";
+    document.getElementById("result").style.display="block";
+    document.getElementById("scoreText").innerHTML=`Name: <b>${userName}</b><br>Score: <b>${score}/${questions.length}</b>`;
+    let review = "<h3>❌ Mistakes Review</h3>";
+    if(wrongList.length===0){ review += "<p>Perfect Score! 🎉</p>"; }
+    else{
+        wrongList.forEach((w,i)=>{
+            review+=`<div class="review-box">
+<b>${i+1}. ${w.q}</b><br>
+Your Answer: ❌ ${w.your}<br>
+Correct: ✔ ${w.correct}<br>
+Explanation: ${w.exp}
+</div>`;
+        });
+    }
+    document.getElementById("review").innerHTML=review;
+}
+
+// ===== Download Result =====
+function downloadResult(){
+    let text=`Incident Response Quiz Result\n\nName: ${userName}\nScore: ${score}/${questions.length}\n\n`;
+    if(wrongList.length>0){
+        text+="Mistakes:\n\n";
+        wrongList.forEach((w,i)=>{
+            text+=`${i+1}. ${w.q}\nYour: ${w.your}\nCorrect: ${w.correct}\nExplanation: ${w.exp}\n\n`;
+        });
+    }else{text+="Perfect Score!\n";}
+    const blob = new Blob([text],{type:"text/plain"});
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(blob);
+    link.download=userName.replaceAll(" ","_")+"_Result.txt";
+    link.click();
+}
+</script>
+
+</body>
+</html>
